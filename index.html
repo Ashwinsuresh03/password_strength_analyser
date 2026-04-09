@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PassGuard — Password Strength Analyser</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #080c10;
+    --bg2: #0d1117;
+    --bg3: #111820;
+    --border: rgba(255,255,255,0.07);
+    --border-bright: rgba(255,255,255,0.15);
+    --text: #e8edf3;
+    --muted: #5a6470;
+    --accent: #00d4aa;
+    --accent2: #0096ff;
+    --red: #ff4444;
+    --orange: #ff7b00;
+    --yellow: #ffc700;
+    --green: #00d4aa;
+    --mono: 'Space Mono', monospace;
+    --display: 'Syne', sans-serif;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--display);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,170,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,170,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Radial glow */
+  body::after {
+    content: '';
+    position: fixed;
+    top: -30%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 800px;
+    height: 600px;
+    background: radial-gradient(ellipse, rgba(0,212,170,0.06) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 60px 24px 80px;
+  }
+
+  /* Header */
+  header {
+    text-align: center;
+    margin-bottom: 56px;
+    animation: fadeDown 0.6s ease both;
+  }
+
+  .logo-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(0,212,170,0.08);
+    border: 1px solid rgba(0,212,170,0.2);
+    border-radius: 99px;
+    padding: 6px 16px;
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--accent);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 24px;
+  }
+
+  .logo-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  h1 {
+    font-size: clamp(36px, 6vw, 64px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    background: linear-gradient(135deg, #e8edf3 30%, #00d4aa 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 16px;
+  }
+
+  .subtitle {
+    font-size: 15px;
+    color: var(--muted);
+    font-family: var(--mono);
+    letter-spacing: 0.02em;
+  }
+
+  /* Input section */
+  .input-section {
+    animation: fadeUp 0.6s 0.1s ease both;
+    margin-bottom: 32px;
+  }
+
+  .input-label {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    display: block;
+  }
+
+  .input-wrap {
+    position: relative;
+  }
+
+  .pwd-input {
+    width: 100%;
+    background: var(--bg2);
+    border: 1px solid var(--border-bright);
+    border-radius: 12px;
+    padding: 18px 56px 18px 20px;
+    font-size: 18px;
+    font-family: var(--mono);
+    color: var(--text);
+    outline: none;
+    letter-spacing: 0.12em;
+    transition: border-color 0.3s, box-shadow 0.3s;
+  }
+
+  .pwd-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(0,212,170,0.12), inset 0 0 20px rgba(0,212,170,0.03);
+  }
+
+  .pwd-input::placeholder { color: var(--muted); letter-spacing: 0.05em; }
+
+  .eye-btn {
+    position: absolute;
+    right: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 20px;
+    padding: 4px;
+    line-height: 1;
+    transition: color 0.2s;
+    display: flex;
+    align-items: center;
+  }
+  .eye-btn:hover { color: var(--text); }
+
+  /* Strength meter */
+  .meter-section {
+    animation: fadeUp 0.6s 0.2s ease both;
+    margin-bottom: 32px;
+  }
+
+  .meter-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 10px;
+  }
+
+  .meter-tag {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .strength-text {
+    font-size: 14px;
+    font-weight: 700;
+    font-family: var(--mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    transition: color 0.4s;
+    color: var(--muted);
+  }
+
+  .meter-track {
+    height: 6px;
+    background: var(--bg3);
+    border-radius: 99px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+
+  .meter-fill {
+    height: 100%;
+    border-radius: 99px;
+    width: 0%;
+    transition: width 0.5s cubic-bezier(.4,0,.2,1), background 0.4s;
+    background: var(--muted);
+  }
+
+  /* Stats row */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 32px;
+    animation: fadeUp 0.6s 0.3s ease both;
+  }
+
+  .stat-box {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 12px;
+    text-align: center;
+    transition: border-color 0.3s;
+  }
+
+  .stat-box:hover { border-color: var(--border-bright); }
+
+  .stat-num {
+    font-size: 28px;
+    font-weight: 800;
+    font-family: var(--mono);
+    color: var(--text);
+    line-height: 1;
+    margin-bottom: 6px;
+    transition: color 0.3s;
+  }
+
+  .stat-lbl {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    font-family: var(--mono);
+  }
+
+  /* Checklist */
+  .checks-section {
+    animation: fadeUp 0.6s 0.35s ease both;
+    margin-bottom: 32px;
+  }
+
+  .section-label {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+
+  .checks-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .check-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 13px;
+    font-family: var(--mono);
+    color: var(--muted);
+    transition: all 0.3s;
+  }
+
+  .check-item.pass {
+    color: var(--accent);
+    border-color: rgba(0,212,170,0.25);
+    background: rgba(0,212,170,0.05);
+  }
+
+  .check-icon {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 1.5px solid var(--border-bright);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.3s;
+    font-size: 10px;
+  }
+
+  .check-item.pass .check-icon {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #000;
+  }
+
+  /* Info cards row */
+  .info-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 32px;
+    animation: fadeUp 0.6s 0.4s ease both;
+  }
+
+  .info-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    transition: border-color 0.3s;
+  }
+
+  .info-card:hover { border-color: var(--border-bright); }
+
+  .info-card-label {
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .info-card-val {
+    font-size: 22px;
+    font-weight: 700;
+    font-family: var(--mono);
+    color: var(--text);
+    transition: color 0.3s;
+  }
+
+  .info-card-sub {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--mono);
+    margin-top: 4px;
+  }
+
+  /* Tips */
+  .tips-section {
+    animation: fadeUp 0.6s 0.45s ease both;
+  }
+
+  .tips-box {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 22px;
+  }
+
+  .tip-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 13px;
+    font-family: var(--mono);
+    color: var(--muted);
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    line-height: 1.6;
+    transition: color 0.2s;
+  }
+
+  .tip-item:last-child { border-bottom: none; padding-bottom: 0; }
+  .tip-item:first-child { padding-top: 0; }
+
+  .tip-arrow {
+    color: var(--accent);
+    flex-shrink: 0;
+    margin-top: 2px;
+    font-size: 12px;
+  }
+
+  .tip-item strong { color: var(--text); font-weight: 700; }
+
+  .tip-item.success { color: var(--accent); }
+  .tip-item.success .tip-arrow { color: var(--accent); }
+
+  /* Copy button */
+  .copy-btn {
+    display: block;
+    width: 100%;
+    margin-top: 12px;
+    background: transparent;
+    border: 1px solid var(--border-bright);
+    border-radius: 10px;
+    padding: 13px;
+    font-size: 12px;
+    font-family: var(--mono);
+    color: var(--muted);
+    cursor: pointer;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    transition: all 0.2s;
+  }
+
+  .copy-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,212,170,0.05);
+  }
+
+  /* Progress segments (alternative meter) */
+  .seg-row {
+    display: flex;
+    gap: 4px;
+    margin-top: 8px;
+  }
+
+  .seg {
+    flex: 1;
+    height: 4px;
+    border-radius: 99px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    transition: background 0.4s, border-color 0.4s;
+  }
+
+  /* Footer */
+  footer {
+    text-align: center;
+    margin-top: 60px;
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    opacity: 0.6;
+    animation: fadeUp 0.6s 0.5s ease both;
+  }
+
+  /* Animations */
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0.4; }
+  }
+
+  @keyframes popIn {
+    0%   { transform: scale(0.8); opacity: 0; }
+    60%  { transform: scale(1.1); }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  .pop { animation: popIn 0.25s ease both; }
+
+  /* Responsive */
+  @media (max-width: 540px) {
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+    .checks-grid { grid-template-columns: 1fr; }
+    .info-row { grid-template-columns: 1fr; }
+    h1 { font-size: 32px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <header>
+    <div class="logo-badge">
+      <span class="logo-dot"></span>
+      PassGuard v1.0
+    </div>
+    <h1>Password<br>Strength Analyser</h1>
+    <p class="subtitle">// real-time security intelligence for your credentials</p>
+  </header>
+
+  <!-- Input -->
+  <div class="input-section">
+    <label class="input-label" for="pwd">Enter password</label>
+    <div class="input-wrap">
+      <input class="pwd-input" type="password" id="pwd"
+        placeholder="type your password here..."
+        autocomplete="off" spellcheck="false" />
+      <button class="eye-btn" id="eyeBtn" title="Toggle visibility" aria-label="Show password">
+        <svg id="eyeIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Meter -->
+  <div class="meter-section">
+    <div class="meter-header">
+      <span class="meter-tag">Strength</span>
+      <span class="strength-text" id="strengthText">Not rated</span>
+    </div>
+    <div class="meter-track">
+      <div class="meter-fill" id="meterFill"></div>
+    </div>
+    <div class="seg-row" id="segRow">
+      <div class="seg" id="s1"></div>
+      <div class="seg" id="s2"></div>
+      <div class="seg" id="s3"></div>
+      <div class="seg" id="s4"></div>
+      <div class="seg" id="s5"></div>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-row">
+    <div class="stat-box">
+      <div class="stat-num" id="sLen">0</div>
+      <div class="stat-lbl">Length</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-num" id="sUpper">0</div>
+      <div class="stat-lbl">Uppercase</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-num" id="sDigit">0</div>
+      <div class="stat-lbl">Digits</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-num" id="sSym">0</div>
+      <div class="stat-lbl">Symbols</div>
+    </div>
+  </div>
+
+  <!-- Checklist -->
+  <div class="checks-section">
+    <div class="section-label">Requirements</div>
+    <div class="checks-grid">
+      <div class="check-item" id="ck-len8">
+        <div class="check-icon" id="ci-len8"></div>
+        At least 8 chars
+      </div>
+      <div class="check-item" id="ck-len12">
+        <div class="check-icon" id="ci-len12"></div>
+        At least 12 chars
+      </div>
+      <div class="check-item" id="ck-upper">
+        <div class="check-icon" id="ci-upper"></div>
+        Uppercase letter
+      </div>
+      <div class="check-item" id="ck-lower">
+        <div class="check-icon" id="ci-lower"></div>
+        Lowercase letter
+      </div>
+      <div class="check-item" id="ck-digit">
+        <div class="check-icon" id="ci-digit"></div>
+        Number included
+      </div>
+      <div class="check-item" id="ck-sym">
+        <div class="check-icon" id="ci-sym"></div>
+        Special character
+      </div>
+      <div class="check-item" id="ck-norepeat">
+        <div class="check-icon" id="ci-norepeat"></div>
+        No repeated chars
+      </div>
+      <div class="check-item" id="ck-nocommon">
+        <div class="check-icon" id="ci-nocommon"></div>
+        Not a common word
+      </div>
+    </div>
+  </div>
+
+  <!-- Info cards -->
+  <div class="info-row">
+    <div class="info-card">
+      <div class="info-card-label">Entropy</div>
+      <div class="info-card-val" id="entropyVal">—</div>
+      <div class="info-card-sub">bits of randomness</div>
+    </div>
+    <div class="info-card">
+      <div class="info-card-label">Est. crack time</div>
+      <div class="info-card-val" id="crackVal">—</div>
+      <div class="info-card-sub" id="crackSub">at 10B guesses/sec</div>
+    </div>
+  </div>
+
+  <!-- Tips -->
+  <div class="tips-section">
+    <div class="section-label">Suggestions</div>
+    <div class="tips-box">
+      <div id="tipsList">
+        <div class="tip-item">
+          <span class="tip-arrow">›</span>
+          Start typing to get personalised security tips.
+        </div>
+      </div>
+    </div>
+    <button class="copy-btn" id="copyBtn" onclick="copyPwd()">⌘ Copy password to clipboard</button>
+  </div>
+
+  <footer>
+    PassGuard — all analysis is done locally in your browser. No data is ever sent anywhere.
+  </footer>
+
+</div>
+
+<script>
+const COMMON = ['password','123456','qwerty','abc123','letmein','monkey','111111','dragon','master','welcome','login','admin','pass','test','iloveyou','sunshine','princess','shadow','123123','654321','football','baseball','superman','batman','trustno1','mustang','access','starwars','hello','matrix'];
+
+const COLORS = {
+  weak:    '#ff4444',
+  fair:    '#ff7b00',
+  medium:  '#ffc700',
+  strong:  '#4dddaa',
+  vstrong: '#00d4aa'
+};
+
+function analyse(pwd) {
+  const len    = pwd.length;
+  const upper  = (pwd.match(/[A-Z]/g)||[]).length;
+  const lower  = (pwd.match(/[a-z]/g)||[]).length;
+  const digit  = (pwd.match(/\d/g)||[]).length;
+  const sym    = (pwd.match(/[^A-Za-z0-9]/g)||[]).length;
+  let pool = 0;
+  if (upper) pool += 26;
+  if (lower) pool += 26;
+  if (digit) pool += 10;
+  if (sym)   pool += 32;
+  const entropy   = pool > 0 ? +(len * Math.log2(pool)).toFixed(1) : 0;
+  const hasRepeat = /(.)\1{2,}/.test(pwd);
+  const isCommon  = COMMON.some(c => pwd.toLowerCase().includes(c));
+  let score = 0;
+  if (len >= 8)   score += 20;
+  if (len >= 12)  score += 15;
+  if (len >= 16)  score += 10;
+  if (upper)      score += 10;
+  if (lower)      score += 10;
+  if (digit)      score += 10;
+  if (sym)        score += 15;
+  if (!hasRepeat) score += 5;
+  if (!isCommon)  score += 5;
+  return { len, upper, lower, digit, sym, entropy, hasRepeat, isCommon, score: Math.min(score, 100) };
+}
+
+function crackTime(entropy) {
+  if (entropy <= 0) return { text: '—', sub: 'at 10B guesses/sec' };
+  const secs = Math.pow(2, entropy) / 1e10;
+  if (secs < 0.001)         return { text: 'Instant',        sub: 'try much harder' };
+  if (secs < 60)            return { text: secs.toFixed(1) + 's', sub: 'seconds' };
+  if (secs < 3600)          return { text: Math.round(secs/60) + 'm', sub: 'minutes' };
+  if (secs < 86400)         return { text: Math.round(secs/3600) + 'h', sub: 'hours' };
+  if (secs < 2592000)       return { text: Math.round(secs/86400) + 'd', sub: 'days' };
+  if (secs < 31536000)      return { text: Math.round(secs/2592000) + 'mo', sub: 'months' };
+  if (secs < 3153600000)    return { text: Math.round(secs/31536000) + 'y', sub: 'years' };
+  return { text: 'Centuries', sub: 'effectively uncrackable' };
+}
+
+function levelInfo(score) {
+  if (score === 0)  return { label: 'Not rated',   color: '#5a6470', segs: 0 };
+  if (score < 25)   return { label: 'Very Weak',   color: COLORS.weak,    segs: 1 };
+  if (score < 45)   return { label: 'Weak',        color: COLORS.fair,    segs: 2 };
+  if (score < 65)   return { label: 'Fair',        color: COLORS.medium,  segs: 3 };
+  if (score < 80)   return { label: 'Strong',      color: COLORS.strong,  segs: 4 };
+  return             { label: 'Very Strong',  color: COLORS.vstrong, segs: 5 };
+}
+
+function buildTips(r) {
+  const tips = [];
+  if (!r.len) return '<div class="tip-item"><span class="tip-arrow">›</span>Start typing to get personalised security tips.</div>';
+  if (r.len < 12)      tips.push(['Use <strong>at least 12 characters</strong> — length is the biggest factor in security.']);
+  if (!r.upper)        tips.push(['Add <strong>uppercase letters</strong> (A–Z) to expand the character space.']);
+  if (!r.lower)        tips.push(['Mix in <strong>lowercase letters</strong> for better complexity.']);
+  if (!r.digit)        tips.push(['Include <strong>numbers</strong> to make brute-force attacks harder.']);
+  if (!r.sym)          tips.push(['Add <strong>symbols</strong> like !@#$ — they add the most entropy per character.']);
+  if (r.hasRepeat)     tips.push(['Avoid <strong>repeated characters</strong> (e.g. aaa, 111) — they reduce randomness.']);
+  if (r.isCommon)      tips.push(['Avoid <strong>common words</strong> — they appear in every cracking dictionary.']);
+  if (tips.length === 0) {
+    return '<div class="tip-item success"><span class="tip-arrow">✓</span>Excellent! This password meets all security recommendations.</div>';
+  }
+  return tips.map(([t]) => `<div class="tip-item"><span class="tip-arrow">›</span>${t}</div>`).join('');
+}
+
+function setCheck(id, iconId, pass, wasPass) {
+  const el = document.getElementById(id);
+  const ic = document.getElementById(iconId);
+  if (!el || !ic) return;
+  const alreadyPass = el.classList.contains('pass');
+  el.classList.toggle('pass', pass);
+  ic.textContent = pass ? '✓' : '';
+  if (pass && !alreadyPass) ic.classList.add('pop');
+  else ic.classList.remove('pop');
+}
+
+let prevChecks = {};
+
+const pwdInput = document.getElementById('pwd');
+pwdInput.addEventListener('input', () => {
+  const pwd = pwdInput.value;
+  const r   = analyse(pwd);
+  const lv  = levelInfo(r.score);
+  const ct  = crackTime(r.entropy);
+
+  // Meter
+  const pct = pwd.length === 0 ? 0 : Math.max(r.score, 3);
+  document.getElementById('meterFill').style.width    = pct + '%';
+  document.getElementById('meterFill').style.background = lv.color;
+  document.getElementById('strengthText').textContent  = lv.label;
+  document.getElementById('strengthText').style.color  = lv.color;
+
+  // Segments
+  for (let i = 1; i <= 5; i++) {
+    const seg = document.getElementById('s' + i);
+    if (i <= lv.segs) {
+      seg.style.background   = lv.color;
+      seg.style.borderColor  = lv.color;
+    } else {
+      seg.style.background   = '';
+      seg.style.borderColor  = '';
+    }
+  }
+
+  // Stats
+  document.getElementById('sLen').textContent   = r.len;
+  document.getElementById('sUpper').textContent = r.upper;
+  document.getElementById('sDigit').textContent = r.digit;
+  document.getElementById('sSym').textContent   = r.sym;
+
+  // Entropy + crack
+  document.getElementById('entropyVal').textContent = r.entropy > 0 ? r.entropy + ' bits' : '—';
+  document.getElementById('entropyVal').style.color = lv.color;
+  document.getElementById('crackVal').textContent   = ct.text;
+  document.getElementById('crackVal').style.color   = lv.color;
+  document.getElementById('crackSub').textContent   = ct.sub;
+
+  // Checks
+  setCheck('ck-len8',     'ci-len8',     r.len >= 8);
+  setCheck('ck-len12',    'ci-len12',    r.len >= 12);
+  setCheck('ck-upper',    'ci-upper',    r.upper > 0);
+  setCheck('ck-lower',    'ci-lower',    r.lower > 0);
+  setCheck('ck-digit',    'ci-digit',    r.digit > 0);
+  setCheck('ck-sym',      'ci-sym',      r.sym > 0);
+  setCheck('ck-norepeat', 'ci-norepeat', !r.hasRepeat && r.len > 0);
+  setCheck('ck-nocommon', 'ci-nocommon', !r.isCommon && r.len > 0);
+
+  // Tips
+  document.getElementById('tipsList').innerHTML = buildTips(r);
+});
+
+// Toggle show/hide
+let shown = false;
+document.getElementById('eyeBtn').addEventListener('click', () => {
+  shown = !shown;
+  document.getElementById('pwd').type = shown ? 'text' : 'password';
+  document.getElementById('eyeIcon').innerHTML = shown
+    ? '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>'
+    : '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+});
+
+// Copy
+function copyPwd() {
+  const val = document.getElementById('pwd').value;
+  if (!val) return;
+  navigator.clipboard.writeText(val).then(() => {
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = '✓ Copied!';
+    btn.style.color = 'var(--accent)';
+    btn.style.borderColor = 'var(--accent)';
+    setTimeout(() => {
+      btn.textContent = '⌘ Copy password to clipboard';
+      btn.style.color = '';
+      btn.style.borderColor = '';
+    }, 2000);
+  });
+}
+</script>
+</body>
+</html>
